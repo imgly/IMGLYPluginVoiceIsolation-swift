@@ -11,7 +11,7 @@
 | `speech-and-music-two-tracks.mp4` | `speech-and-music.mp4` with a second, silent AAC track, from `ffmpeg -i speech-and-music.mp4 -f lavfi -t 3 -i anullsrc=r=48000:cl=mono -map 0:v -map 0:a -map 1:a -c:v copy -c:a:0 copy -c:a:1 aac -b:a:1 32k -shortest -map_metadata -1`. |
 | `speech-and-music-late-start.m4a` | 2 s of `speech-and-music.m4a` that start at 1 s through an edit list, from `ffmpeg -itsoffset 1 -t 2 -i speech-and-music.m4a -c:a aac -b:a 64k -map_metadata -1`. |
 | `speech-and-music-late-audio.mp4` | The video of `speech-and-music.mp4` with 2 s of its audio from 1 s, from `ffmpeg -i speech-and-music.mp4 -itsoffset 1 -t 2 -i speech-and-music.mp4 -map 0:v -map 1:a -c:v copy -c:a aac -b:a 64k -map_metadata -1`. |
-| `speech-and-music.webm` | The same 3 s as Opus in WebM. AVFoundation cannot open it, and the engine on iOS cannot open it as a video. |
+| `speech-and-music.webm` | The same 3 s as Opus in WebM. AVFoundation cannot open it, but the engine extracts its audio. |
 
 Rebuild the reference in a Python 3.11 environment with `deepfilternet==0.5.6`, `torch<2.6`, `torchaudio<2.6` and
 `soundfile`:

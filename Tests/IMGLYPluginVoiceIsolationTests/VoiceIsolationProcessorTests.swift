@@ -14,7 +14,8 @@ final class VoiceIsolationProcessorTests: XCTestCase {
 
   override func setUp() async throws {
     engine = try await Engine(context: .offscreen(size: CGSize(width: 100, height: 100)), audioContext: .none)
-    let scene = try engine.scene.createVideo()
+    let scene = try engine.scene.create()
+    try engine.block.setEnum(scene, property: "scene/mode", value: "Video")
     page = try engine.block.create(.page)
     try engine.block.appendChild(to: scene, child: page)
     try engine.block.setDuration(page, duration: 12)
@@ -56,11 +57,11 @@ final class VoiceIsolationProcessorTests: XCTestCase {
   // @requirement(voice-isolation/entry-points/eligible-clips)
   func testVideoClipsThatSeparateAudioRejectsCannotBeCleaned() async throws {
     let silent = try videoClip("silent.mp4")
-    try await engine.block.forceLoadAVResource(engine.block.getFill(silent))
+    try await engine.block.forceLoadAVResource(XCTUnwrap(engine.block.getFill(silent)))
     XCTAssertFalse(VoiceIsolationPlugin.canIsolateVoice(of: silent, engine: engine), "A video without audio")
 
     let fast = try videoClip()
-    try engine.block.setPlaybackSpeed(engine.block.getFill(fast), speed: 4)
+    try engine.block.setPlaybackSpeed(XCTUnwrap(engine.block.getFill(fast)), speed: 4)
     XCTAssertFalse(VoiceIsolationPlugin.canIsolateVoice(of: fast, engine: engine), "A video above 3x speed")
 
     let sticker = try videoClip()
@@ -188,7 +189,7 @@ final class VoiceIsolationProcessorTests: XCTestCase {
   // @requirement(voice-isolation/undo/button-one-undo-step)
   func testVideoClipIsSeparatedAndCleanedInOneUndoStep() async throws {
     let video = try videoClip()
-    try await engine.block.forceLoadAVResource(engine.block.getFill(video))
+    try await engine.block.forceLoadAVResource(XCTUnwrap(engine.block.getFill(video)))
     try engine.editor.addUndoStep()
     await settle()
     let updatesBefore = historyUpdates
@@ -200,20 +201,20 @@ final class VoiceIsolationProcessorTests: XCTestCase {
     let audio = cleaned
     XCTAssertEqual(try engine.block.getParent(audio), page)
     XCTAssertTrue(try engine.block.getString(audio, property: "audio/fileURI").hasSuffix(".wav"))
-    XCTAssertTrue(try engine.block.isMuted(engine.block.getFill(video)))
+    XCTAssertTrue(try engine.block.isMuted(XCTUnwrap(engine.block.getFill(video))))
     XCTAssertEqual(try engine.block.find(byType: .audio), [audio])
 
     try engine.editor.undo()
     await settle()
     XCTAssertTrue(try engine.block.find(byType: .audio).isEmpty)
-    XCTAssertFalse(try engine.block.isMuted(engine.block.getFill(video)))
+    XCTAssertFalse(try engine.block.isMuted(XCTUnwrap(engine.block.getFill(video))))
   }
 
   /// The cleaned clip plays in sync with the video: with a provider that changes nothing, the engine plays the same
   /// audio as from the clip of its own Separate Audio.
   func testCleanedVideoAudioPlaysInSyncWithTheSeparatedAudio() async throws {
     let video = try videoClip()
-    let fill = try engine.block.getFill(video)
+    let fill = try XCTUnwrap(engine.block.getFill(video))
     try await engine.block.forceLoadAVResource(fill)
     let separated = try XCTUnwrap(engine.block.createAudiosFromVideo(fill).first)
     try engine.block.appendChild(to: page, child: separated)
@@ -241,7 +242,7 @@ final class VoiceIsolationProcessorTests: XCTestCase {
   /// padding, which the cleaned WAV file does not have. So the trim of a cleaned clip moves by up to that padding.
   func testCleanedVideoAudioKeepsTheTrim() async throws {
     let video = try videoClip()
-    let fill = try engine.block.getFill(video)
+    let fill = try XCTUnwrap(engine.block.getFill(video))
     try await engine.block.forceLoadAVResource(fill)
     try engine.block.setTrimOffset(fill, offset: 0.5)
     try engine.block.setTrimLength(fill, length: 2)
@@ -272,11 +273,10 @@ final class VoiceIsolationProcessorTests: XCTestCase {
     XCTAssertEqual(Double(cleanedStart), Double(originalStart), accuracy: 480, "More than 10 ms apart.")
   }
 
-  /// The engine plays the audio of this video from 1 s, but its extracted track starts at 0, so the separated audio
-  /// of the editor and the cleaned clip both start 1 s early.
+  /// The engine plays the audio of this video from 1 s, and the cleaned clip starts its audio at the same time.
   func testCleanedVideoAudioKeepsTheLateStartOfItsTrack() async throws {
     let video = try videoClip("speech-and-music-late-audio.mp4")
-    try await engine.block.forceLoadAVResource(engine.block.getFill(video))
+    try await engine.block.forceLoadAVResource(XCTUnwrap(engine.block.getFill(video)))
     let original = try await exportedAudio(of: video)
 
     let cleaned = try await process(video)
@@ -286,14 +286,13 @@ final class VoiceIsolationProcessorTests: XCTestCase {
     let originalStart = try XCTUnwrap(original.firstIndex { abs($0) > 0.001 })
     let cleanedStart = try XCTUnwrap(played.firstIndex { abs($0) > 0.001 })
     XCTAssertEqual(Double(originalStart) / 48000, 1, accuracy: 0.03, "The fixture's audio starts at 1 s.")
-    XCTExpectFailure("The engine's extracted track starts at 0, so the cleaned audio starts 1 s early.")
     XCTAssertEqual(Double(cleanedStart), Double(originalStart), accuracy: 480, "More than 10 ms apart.")
   }
 
   // @requirement(voice-isolation/undo/code-call-no-undo-step)
   func testBlockCallOnAVideoClipAddsNoUndoStep() async throws {
     let video = try videoClip()
-    try await engine.block.forceLoadAVResource(engine.block.getFill(video))
+    try await engine.block.forceLoadAVResource(XCTUnwrap(engine.block.getFill(video)))
     try engine.editor.addUndoStep()
     await settle()
     let updatesBefore = historyUpdates
@@ -312,7 +311,7 @@ final class VoiceIsolationProcessorTests: XCTestCase {
     let audio = try audioClip()
     try engine.block.setPlaybackSpeed(audio, speed: 2)
     let video = try videoClip()
-    try engine.block.setPlaybackSpeed(engine.block.getFill(video), speed: 2)
+    try engine.block.setPlaybackSpeed(XCTUnwrap(engine.block.getFill(video)), speed: 2)
 
     let cleanedAudio = try await process(audio, run: .button(queue: SerialQueue()))
     let cleanedVideoAudio = try await process(video, run: .button(queue: SerialQueue()))
@@ -324,7 +323,7 @@ final class VoiceIsolationProcessorTests: XCTestCase {
   /// The plugin reads the track that a video plays through a temporary audio block, which goes in the same turn.
   func testReadingTheAudioOfAVideoLeavesNoBlockAndAddsNoUndoStep() async throws {
     let video = try videoClip()
-    try await engine.block.forceLoadAVResource(engine.block.getFill(video))
+    try await engine.block.forceLoadAVResource(XCTUnwrap(engine.block.getFill(video)))
     try engine.editor.addUndoStep()
     await settle()
     let updatesBefore = historyUpdates
@@ -353,17 +352,18 @@ final class VoiceIsolationProcessorTests: XCTestCase {
     XCTAssertGreaterThan(try peak(of: result), 0.01, "The cleaned clip is silent, so it comes from the second track.")
   }
 
-  /// The engine on iOS cannot open a WebM file as a video, here Opus audio without a video stream, and it stops the
-  /// app when it reads the tracks of such a video.
-  func testVideoThatTheEngineCannotOpenIsNotOffered() async throws {
+  /// AVFoundation cannot open a WebM file, here Opus audio without a video stream, but the engine extracts its audio
+  /// track, so the clip is cleaned.
+  func testWebMVideoGetsACleanedClip() async throws {
     let video = try videoClip("speech-and-music.webm")
-    try await engine.block.forceLoadAVResource(engine.block.getFill(video))
+    try await engine.block.forceLoadAVResource(XCTUnwrap(engine.block.getFill(video)))
 
-    XCTAssertFalse(VoiceIsolationPlugin.canIsolateVoice(of: video, engine: engine))
-    await assertThrows(VoiceIsolationError.unsupportedBlock) {
-      _ = try await self.process(video)
-    }
-    XCTAssertTrue(try engine.block.find(byType: .audio).isEmpty)
+    XCTAssertTrue(VoiceIsolationPlugin.canIsolateVoice(of: video, engine: engine))
+    let cleaned = try await process(video)
+
+    XCTAssertEqual(try engine.block.find(byType: .audio), [cleaned])
+    let result = try XCTUnwrap(URL(string: engine.block.getString(cleaned, property: "audio/fileURI")))
+    XCTAssertGreaterThan(try peak(of: result), 0.01)
   }
 
   // @requirement(voice-isolation/isolate-voice/video-clip-separated-and-cleaned)
@@ -390,7 +390,7 @@ final class VoiceIsolationProcessorTests: XCTestCase {
     XCTAssertEqual(try engine.block.getMetadata(backgroundAudio, key: "name"), "Audio")
     XCTAssertEqual(try engine.block.getTimeOffset(overlayAudio), 1.5)
     XCTAssertTrue(try engine.block.isAlwaysOnTop(overlayAudio))
-    XCTAssertTrue(try engine.block.isMuted(engine.block.getFill(overlay)))
+    XCTAssertTrue(try engine.block.isMuted(XCTUnwrap(engine.block.getFill(overlay))))
   }
 
   // @requirement(voice-isolation/changes-and-errors/processing-error)
@@ -445,7 +445,7 @@ final class VoiceIsolationProcessorTests: XCTestCase {
   /// The editor's Separate Audio mutes the video and keeps its fill and file, and the run must still end.
   func testSeparatingTheAudioDuringARunEndsTheRun() async throws {
     let video = try videoClip()
-    let fill = try engine.block.getFill(video)
+    let fill = try XCTUnwrap(engine.block.getFill(video))
     try await engine.block.forceLoadAVResource(fill)
     let provider = GatedProvider()
 
@@ -469,7 +469,7 @@ final class VoiceIsolationProcessorTests: XCTestCase {
   // @requirement(voice-isolation/isolate-voice/remote-and-buffer-sources)
   func testAudioClipThatPlaysABufferIsCleaned() async throws {
     let video = try videoClip()
-    try await engine.block.forceLoadAVResource(engine.block.getFill(video))
+    try await engine.block.forceLoadAVResource(XCTUnwrap(engine.block.getFill(video)))
     let separated = try await engine.block.separateAudio(of: video)
     let audio = try XCTUnwrap(separated)
     XCTAssertTrue(try engine.block.getString(audio, property: "audio/fileURI").hasPrefix("buffer://"))
@@ -586,23 +586,37 @@ final class VoiceIsolationProcessorTests: XCTestCase {
   /// another plugin instance while the first tap still runs.
   func testSecondTapOnARunningClipIsIgnoredByAnotherPluginInstance() async throws {
     let audio = try audioClip()
-    let provider = FailingProvider()
-    let reported = expectation(description: "The first run reports its error.")
-    let secondCall = expectation(description: "The second tap cleans the clip again.")
-    secondCall.isInverted = true
-    provider.onSecondCall = { secondCall.fulfill() }
+    let provider = GatedProvider(fails: true)
+    let (reports, report) = AsyncStream.makeStream(of: Void.self)
     let firstPlugin = VoiceIsolationPlugin(configuration: ProviderConfiguration(provider: provider),
-                                           onError: { _ in reported.fulfill() })
+                                           onError: { _ in report.yield() })
     let secondPlugin = VoiceIsolationPlugin(configuration: ProviderConfiguration(provider: provider))
     let engine = try XCTUnwrap(engine)
 
     firstPlugin.runner.isolateVoiceForButton(of: audio, engine: engine)
     await provider.waitUntilStarted()
+    // A run that starts marks its clip pending at 0.5 before it first suspends, so another value shows that none did.
+    try engine.block.setState(audio, state: .pending(progress: 0.2))
     secondPlugin.runner.isolateVoiceForButton(of: audio, engine: engine)
-    provider.open()
+    // The main actor runs its jobs in order, so this one runs after that first part of a run that the tap started.
+    await Task { @MainActor in }.value
+    XCTAssertEqual(try engine.block.getState(audio), .pending(progress: 0.2), "The second tap started a run.")
 
-    await fulfillment(of: [reported], timeout: 10)
-    await fulfillment(of: [secondCall], timeout: 2)
+    provider.open()
+    // The plugin keeps the clips that run for every instance, so the run ends in this test, not in a later one.
+    let firstReport = Task {
+      for await _ in reports {
+        return true
+      }
+      return false
+    }
+    let limit = Task {
+      try await Task.sleep(for: .seconds(10))
+      firstReport.cancel()
+    }
+    let isReported = await firstReport.value
+    limit.cancel()
+    XCTAssertTrue(isReported, "The first run reported no error within 10 s.")
   }
 
   // @requirement(voice-isolation/processing-state/code-call-left-to-app)
@@ -613,7 +627,9 @@ final class VoiceIsolationProcessorTests: XCTestCase {
     let gate = GatedProvider()
     let buttonPlugin = VoiceIsolationPlugin(configuration: ProviderConfiguration(provider: gate))
     let plugin = VoiceIsolationPlugin(configuration: ProviderConfiguration(provider: CopyingProvider()))
-    let buttonRun = Task { try await buttonPlugin.runner.isolateVoice(of: first, engine: { [weak engine] in engine }) }
+    let buttonRun = Task {
+      try await buttonPlugin.runner.isolateVoice(of: first, engine: { [weak engine = self.engine] in engine })
+    }
     await gate.waitUntilStarted()
     try engine.block.setState(second, state: .pending(progress: 0.2))
 
@@ -747,19 +763,29 @@ private struct CopyingProvider: VoiceIsolationProvider {
   }
 }
 
-/// Copies its input once the test opens it.
+/// Copies its input, or with `fails` throws, once the test opens it.
 @MainActor
 private final class GatedProvider: VoiceIsolationProvider {
+  private let fails: Bool
   private var started: CheckedContinuation<Void, Never>?
   private var gate: CheckedContinuation<Void, Never>?
   private var hasStarted = false
 
+  init(fails: Bool = false) {
+    self.fails = fails
+  }
+
   nonisolated func isolateVoice(from input: URL, to output: URL) async throws {
     await wait()
+    if fails {
+      throw VoiceIsolationError.processingFailed("The test provider fails.")
+    }
     try FileManager.default.copyItem(at: input, to: output)
   }
 
+  /// Only the first call waits, so a call that a test does not expect ends and frees the shared model queue.
   private func wait() async {
+    guard !hasStarted else { return }
     hasStarted = true
     started?.resume()
     await withCheckedContinuation { gate = $0 }
@@ -767,40 +793,6 @@ private final class GatedProvider: VoiceIsolationProvider {
 
   func waitUntilStarted() async {
     guard !hasStarted else { return }
-    await withCheckedContinuation { started = $0 }
-  }
-
-  func open() {
-    gate?.resume()
-  }
-}
-
-/// Fails each clean, the first one once the test opens it.
-@MainActor
-private final class FailingProvider: VoiceIsolationProvider {
-  var onSecondCall: (@MainActor () -> Void)?
-  private var calls = 0
-  private var started: CheckedContinuation<Void, Never>?
-  private var gate: CheckedContinuation<Void, Never>?
-
-  nonisolated func isolateVoice(from _: URL, to _: URL) async throws {
-    await call()
-    throw VoiceIsolationError.processingFailed("The test provider fails.")
-  }
-
-  private func call() async {
-    calls += 1
-    guard calls == 1 else {
-      onSecondCall?()
-      return
-    }
-    started?.resume()
-    started = nil
-    await withCheckedContinuation { gate = $0 }
-  }
-
-  func waitUntilStarted() async {
-    guard calls == 0 else { return }
     await withCheckedContinuation { started = $0 }
   }
 

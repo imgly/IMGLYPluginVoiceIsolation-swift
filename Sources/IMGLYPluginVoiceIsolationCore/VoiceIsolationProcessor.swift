@@ -113,7 +113,7 @@ enum VoiceIsolationProcessor {
         fileURI = try engine.block.getString(block, property: audioFileURIProperty)
         isVideoMuted = false
       } else {
-        let fill = try engine.block.getFill(block)
+        guard let fill = try engine.block.getFill(block) else { throw VoiceIsolationError.unsupportedBlock }
         videoFill = fill
         fileURI = try engine.block.getString(fill, property: videoFileURIProperty)
         isVideoMuted = try engine.block.isMuted(fill)
@@ -164,7 +164,7 @@ enum VoiceIsolationProcessor {
   private static func playedTrack(of videoFill: DesignBlockID, engine: @MainActor () -> Engine?,
                                   into directory: URL) throws -> URL {
     guard let engine = engine() else { throw CancellationError() }
-    // The engine stops the app when it reads the tracks of a video that it could not open, such as WebM on iOS.
+    // The engine stops the app when it reads the tracks of a video that it could not open.
     if case let .error(_, engineError) = try engine.block.getState(videoFill) {
       throw VoiceIsolationError
         .processingFailed(engineError?.localizedDescription ?? "The engine cannot open the video.")

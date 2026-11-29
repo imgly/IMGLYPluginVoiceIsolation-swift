@@ -13,12 +13,11 @@ extension BlockAPI {
           try isAllowedByScope(block, key: "fill/change") else {
       return false
     }
-    let fill = try getFill(block)
-    guard try getType(fill) == FillType.video.rawValue else { return false }
+    guard let fill = try getFill(block), try getType(fill) == FillType.video.rawValue else { return false }
     // Above 3x the video plays no audio, so it has no audio to separate.
     guard try !isForceMuted(fill) else { return false }
     guard try unstable_isAVResourceLoaded(fill) else { return true }
-    // The engine stops the app when it counts the tracks of a video that it could not open, such as WebM on iOS.
+    // The engine stops the app when it counts the tracks of a video that it could not open.
     if case .error = try getState(fill) {
       return false
     }
@@ -31,7 +30,7 @@ extension BlockAPI {
   /// row directly above the background track, the audio of an overlay into the audio row directly below the overlays.
   /// - Returns: The new audio block, or `nil` when the video has no audio.
   func separateAudio(of clip: DesignBlockID) async throws -> DesignBlockID? {
-    let fill = try getFill(clip)
+    guard let fill = try getFill(clip) else { throw VoiceIsolationError.unsupportedBlock }
     try await forceLoadAVResource(fill)
     guard try getAudioTrackCountFromVideo(fill) > 0 else { return nil }
     guard let page = try page(of: clip) else { throw VoiceIsolationError.unsupportedBlock }

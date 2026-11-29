@@ -11,7 +11,8 @@ final class AudioExtractionTests: XCTestCase {
 
   override func setUp() async throws {
     engine = try await Engine(context: .offscreen(size: CGSize(width: 100, height: 100)), audioContext: .none)
-    let scene = try engine.scene.createVideo()
+    let scene = try engine.scene.create()
+    try engine.block.setEnum(scene, property: "scene/mode", value: "Video")
     page = try engine.block.create(.page)
     try engine.block.appendChild(to: scene, child: page)
   }
