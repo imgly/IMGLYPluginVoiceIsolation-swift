@@ -4,7 +4,7 @@ import IMGLYEngine
 // The editor's Separate Audio, on public engine calls only, so that the plugin needs no editor internals.
 extension BlockAPI {
   /// Whether the editor shows its Separate Audio button for `block`: a graphic block with a video fill that is not an
-  /// animated sticker, its `"fill/change"` scope is allowed, and its video has audio, muted or not, and plays at 3x or
+  /// animated sticker, its `"fill/change"` scope is allowed, and its video has audio, muted or not, and plays at 10x or
   /// slower. A video that has not loaded yet counts as a video with audio, because its audio tracks are known only
   /// after it loads.
   func canSeparateAudio(_ block: DesignBlockID) throws -> Bool {
@@ -14,7 +14,7 @@ extension BlockAPI {
       return false
     }
     guard let fill = try getFill(block), try getType(fill) == FillType.video.rawValue else { return false }
-    // Above 3x the video plays no audio, so it has no audio to separate.
+    // Above 10x the video plays no audio, so it has no audio to separate.
     guard try !isForceMuted(fill) else { return false }
     guard try unstable_isAVResourceLoaded(fill) else { return true }
     // The engine stops the app when it counts the tracks of a video that it could not open.
@@ -29,7 +29,8 @@ extension BlockAPI {
   /// like it and is named after it, or "Audio" when it has no name. The audio of a background clip goes into the audio
   /// row directly above the background track, the audio of an overlay into the audio row directly below the overlays.
   /// - Returns: The new audio block, or `nil` when the video has no audio.
-  func separateAudio(of clip: DesignBlockID) async throws -> DesignBlockID? {
+  func separateAudio(of clip: DesignBlockID,
+                     isolation _: isolated (any Actor)? = #isolation) async throws -> DesignBlockID? {
     guard let fill = try getFill(clip) else { throw VoiceIsolationError.unsupportedBlock }
     try await forceLoadAVResource(fill)
     guard try getAudioTrackCountFromVideo(fill) > 0 else { return nil }
@@ -42,18 +43,10 @@ extension BlockAPI {
     } else {
       try getChildren(page).firstIndex { try isAudioRow($0) }
     }
-    let audio = try createAudioFromVideo(fill, trackIndex: 0,
-                                         options: .init(keepTrimSettings: true, muteOriginalVideo: true))
-    if let topAudioRowIndex {
-      try insertChild(into: page, child: audio, at: topAudioRowIndex)
-    } else {
-      try appendChild(to: page, child: audio)
-    }
-    // Keeps the audio out of the z-index reordering, like an audio clip added from the library.
-    try setAlwaysOnTop(audio, enabled: true)
-    try setTimeOffset(audio, offset: getTimeOffset(clip))
-    // The engine names the block after the audio track, and the web timeline shows that name first.
-    try setName(audio, name: "")
+    guard let audio = try separateAudio(
+      clip,
+      options: .init(trackIndex: 0, parent: page, index: topAudioRowIndex, alwaysOnTop: true),
+    ).first else { return nil }
     let clipName = try hasMetadata(clip, key: "name") ? getMetadata(clip, key: "name") : ""
     // A video from the photo roll has no name, so its audio clip gets a default one.
     try setMetadata(

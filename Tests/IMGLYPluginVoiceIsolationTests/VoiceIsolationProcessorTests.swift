@@ -61,8 +61,8 @@ final class VoiceIsolationProcessorTests: XCTestCase {
     XCTAssertFalse(VoiceIsolationPlugin.canIsolateVoice(of: silent, engine: engine), "A video without audio")
 
     let fast = try videoClip()
-    try engine.block.setPlaybackSpeed(XCTUnwrap(engine.block.getFill(fast)), speed: 4)
-    XCTAssertFalse(VoiceIsolationPlugin.canIsolateVoice(of: fast, engine: engine), "A video above 3x speed")
+    try engine.block.setPlaybackSpeed(XCTUnwrap(engine.block.getFill(fast)), speed: 12)
+    XCTAssertFalse(VoiceIsolationPlugin.canIsolateVoice(of: fast, engine: engine), "A video above 10x speed")
 
     let sticker = try videoClip()
     try engine.block.setKind(sticker, kind: "animatedSticker")

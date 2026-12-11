@@ -121,7 +121,7 @@ enum VoiceIsolationProcessor {
     }
 
     /// Whether `block` still shows this audio and may still change: the user has not replaced or separated the audio,
-    /// muted or unmuted the video, played the clip faster than 3x, or locked its `"fill/change"` scope. Separate Audio
+    /// muted or unmuted the video, played the clip faster than 10x, or locked its `"fill/change"` scope. Separate Audio
     /// mutes the video, so a mute counts as a change too.
     func isShown(by engine: Engine) -> Bool {
       guard engine.block.isValid(block), let current = try? AudioSource(of: block, engine: engine),

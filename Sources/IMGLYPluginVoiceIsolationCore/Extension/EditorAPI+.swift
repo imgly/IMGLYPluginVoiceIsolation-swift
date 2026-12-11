@@ -9,7 +9,12 @@ extension EditorAPI {
   ///   - url: The source as the URI resolver resolves it. Its scheme decides how the bytes are read.
   ///   - blockURI: The URI that the block holds. The engine serves the bytes of a loaded resource under this URI only.
   /// - Returns: The number of bytes written. `0` when the source is empty, and then `destination` does not exist.
-  func copyData(from url: URL, blockURI: URL, to destination: URL) async throws -> Int {
+  func copyData(
+    from url: URL,
+    blockURI: URL,
+    to destination: URL,
+    isolation _: isolated (any Actor)? = #isolation,
+  ) async throws -> Int {
     let written = switch url.scheme?.lowercased() {
     case "buffer": try copyBuffer(at: url, to: destination)
     // `getResourceData` rejects `http(s)` sources.
@@ -76,7 +81,7 @@ private extension EditorAPI {
     return written
   }
 
-  func download(_ url: URL, to destination: URL) async throws -> Int {
+  func download(_ url: URL, to destination: URL, isolation _: isolated (any Actor)? = #isolation) async throws -> Int {
     let (downloaded, response) = try await URLSession.shared.download(from: url)
     if let http = response as? HTTPURLResponse, !(200 ..< 300).contains(http.statusCode) {
       try? FileManager.default.removeItem(at: downloaded)
